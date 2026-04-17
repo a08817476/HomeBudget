@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HomeBudget</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="page-shell">
+        <section id="auth-section" class="auth-panel">
+            <div class="brand-block">
+                <p class="eyebrow">Курсовой проект</p>
+                <h1>HomeBudget</h1>
+                <p class="lead">
+                    Учёт домашних доходов и расходов с авторизацией, категориями,
+                    историей операций, аналитикой и отчётами.
+                </p>
+            </div>
+
+            <div class="auth-card">
+                <div class="tabs">
+                    <button type="button" class="tab-button active" data-mode="login">Вход</button>
+                    <button type="button" class="tab-button" data-mode="register">Регистрация</button>
+                </div>
+
+                <form id="auth-form" class="stack-form">
+                    <label class="field">
+                        <span>Логин</span>
+                        <input id="auth-username" type="text" minlength="3" maxlength="50" required>
+                    </label>
+
+                    <label class="field">
+                        <span>Пароль</span>
+                        <input id="auth-password" type="password" minlength="6" required>
+                    </label>
+
+                    <button id="auth-submit" type="submit" class="primary-button">Войти</button>
+                </form>
+
+                <p id="auth-hint" class="subtext">Используй существующий аккаунт, чтобы продолжить.</p>
+            </div>
+        </section>
+
+        <main id="dashboard" class="dashboard hidden">
+            <header class="dashboard-header">
+                <div>
+                    <p class="eyebrow">Рабочая область</p>
+                    <h2>Панель учёта бюджета</h2>
+                    <p id="welcome-text" class="subtext"></p>
+                </div>
+                <button id="logout-btn" type="button" class="ghost-button">Выйти</button>
+            </header>
+
+            <section id="status-banner" class="status-banner hidden"></section>
+
+            <section class="grid-layout">
+                <article class="panel">
+                    <div class="section-title">
+                        <h3>Новая операция</h3>
+                        <p>Запись сразу сохраняется в базе и попадает в историю.</p>
+                    </div>
+
+                    <form id="transaction-form" class="stack-form">
+                        <label class="field">
+                            <span>Тип</span>
+                            <select id="type" required>
+                                <option value="income">Доход</option>
+                                <option value="expense">Расход</option>
+                            </select>
+                        </label>
+
+                        <label class="field">
+                            <span>Сумма</span>
+                            <input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                        </label>
+
+                        <label class="field">
+                            <span>Категория</span>
+                            <input id="category" type="text" list="categories-list" placeholder="Например, Продукты" required>
+                        </label>
+
+                        <label class="field">
+                            <span>Дата операции</span>
+                            <input id="date" type="date" required>
+                        </label>
+
+                        <button type="submit" class="primary-button">Сохранить операцию</button>
+                    </form>
+                </article>
+
+                <article class="panel">
+                    <div class="section-title">
+                        <h3>Фильтры и выборка</h3>
+                        <p>Можно отобрать операции по периоду, типу и категории.</p>
+                    </div>
+
+                    <form id="filters-form" class="stack-form compact-form">
+                        <label class="field">
+                            <span>Дата от</span>
+                            <input id="filter-start" type="date">
+                        </label>
+
+                        <label class="field">
+                            <span>Дата до</span>
+                            <input id="filter-end" type="date">
+                        </label>
+
+                        <label class="field">
+                            <span>Тип</span>
+                            <select id="filter-type">
+                                <option value="">Все</option>
+                                <option value="income">Доход</option>
+                                <option value="expense">Расход</option>
+                            </select>
+                        </label>
+
+                        <label class="field">
+                            <span>Категория</span>
+                            <select id="filter-category">
+                                <option value="">Все категории</option>
+                            </select>
+                        </label>
+
+                        <div class="button-row">
+                            <button type="submit" class="primary-button">Применить</button>
+                            <button id="reset-filters-btn" type="button" class="ghost-button">Сбросить</button>
+                        </div>
+                    </form>
+                </article>
+            </section>
+
+            <section class="stats-grid">
+                <article class="stat-card">
+                    <span>Доходы</span>
+                    <strong id="total-income">0.00</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Расходы</span>
+                    <strong id="total-expense">0.00</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Баланс</span>
+                    <strong id="balance">0.00</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Средний доход</span>
+                    <strong id="avg-income">0.00</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Средний расход</span>
+                    <strong id="avg-expense">0.00</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Медианный расход</span>
+                    <strong id="median-expense">0.00</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Мода дохода</span>
+                    <strong id="mode-income">0.00</strong>
+                </article>
+                <article class="stat-card">
+                    <span>Мода расхода</span>
+                    <strong id="mode-expense">0.00</strong>
+                </article>
+            </section>
+
+            <section class="grid-layout analytics-layout">
+                <article class="panel">
+                    <div class="section-title">
+                        <h3>Отчёты по периодам</h3>
+                        <p>Быстрый выбор периода и сводка по текущему диапазону.</p>
+                    </div>
+
+                    <div class="preset-row">
+                        <button type="button" class="ghost-button report-preset" data-period="month">Текущий месяц</button>
+                        <button type="button" class="ghost-button report-preset" data-period="quarter">Квартал</button>
+                        <button type="button" class="ghost-button report-preset" data-period="year">Год</button>
+                        <button type="button" class="ghost-button report-preset" data-period="all">За всё время</button>
+                        <button id="download-report-btn" type="button" class="primary-button">Скачать PDF</button>
+                    </div>
+
+                    <div id="report-summary" class="report-summary"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="section-title">
+                        <h3>Круговая диаграмма</h3>
+                        <p>Структура доходов и расходов по категориям.</p>
+                    </div>
+
+                    <div class="pie-toggle" role="tablist" aria-label="Переключатель круговой диаграммы">
+                        <button type="button" class="tab-button pie-mode-button active" data-pie-mode="expense">Расходы</button>
+                        <button type="button" class="tab-button pie-mode-button" data-pie-mode="income">Доходы</button>
+                    </div>
+
+                    <div class="chart-card">
+                        <svg id="pie-chart" viewBox="0 0 300 300" class="pie-chart" aria-label="Круговая диаграмма"></svg>
+                        <div id="pie-legend" class="chart-legend"></div>
+                    </div>
+                </article>
+            </section>
+
+            <section class="grid-layout analytics-layout">
+                <article class="panel">
+                    <div class="section-title">
+                        <h3>Столбчатая диаграмма</h3>
+                        <p>Сравнение сумм по категориям доходов и расходов.</p>
+                    </div>
+
+                    <div id="bar-chart" class="bar-chart"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="section-title">
+                        <h3>Распределение ежедневных расходов</h3>
+                        <p>Показывает, как меняется сумма расходов по дням в выбранной неделе или месяце.</p>
+                    </div>
+
+                    <div class="histogram-toolbar">
+                        <div class="tabs histogram-tabs">
+                            <button type="button" class="tab-button histogram-mode-button active" data-histogram-mode="week">По неделям</button>
+                            <button type="button" class="tab-button histogram-mode-button" data-histogram-mode="month">По месяцам</button>
+                        </div>
+
+                        <label class="field histogram-picker">
+                            <span id="histogram-period-label">Неделя</span>
+                            <input id="histogram-period-input" type="week">
+                        </label>
+                    </div>
+
+                    <div id="histogram-chart" class="histogram-chart"></div>
+                </article>
+            </section>
+
+            <section class="panel">
+                <div class="section-title inline-title">
+                    <div>
+                        <h3>История операций</h3>
+                        <p id="history-caption">Здесь появятся все сохранённые операции.</p>
+                    </div>
+                    <span id="operations-count" class="count-chip">0 операций</span>
+                </div>
+
+                <div class="table-wrap">
+                    <table id="operations-table">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Тип</th>
+                                <th>Категория</th>
+                                <th>Сумма</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <datalist id="categories-list"></datalist>
+    <script src="script.js"></script>
+</body>
+</html>
