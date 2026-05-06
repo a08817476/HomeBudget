@@ -744,7 +744,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement('a');
             anchor.href = url;
-            anchor.download = 'homebudget-report.pdf';
+
+            // --- ВОТ ЗДЕСЬ ИЗМЕНЕНИЯ ---
+            // Получаем текущую дату в формате ГГГГ-ММ-ДД
+            const date = new Date().toISOString().split('T')[0];
+            // Устанавливаем имя файла с датой
+            anchor.download = `homebudget-report-${date}.pdf`;
+            // ---------------------------
+
             document.body.appendChild(anchor);
             anchor.click();
             anchor.remove();

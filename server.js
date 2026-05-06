@@ -684,8 +684,17 @@ app.get('/api/report/pdf', requireAuth, async (req, res) => {
       transactions,
     });
 
-    const fileName = `homebudget-report-${Date.now()}.pdf`;
-    res.download(pdfPath, fileName, async () => {
+    const date = new Date().toISOString().split('T')[0];
+    const fileName = `homebudget-report-${date}.pdf`;
+
+    // Кодируем имя файла, чтобы избежать проблем с символами
+    const encodedName = encodeURIComponent(fileName);
+
+    res.setHeader('Content-Disposition', `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`);
+    res.download(pdfPath, fileName, async (err) => {
+      if (err) {
+        console.error('Ошибка при скачивании:', err);
+      }
       await fs.unlink(pdfPath).catch(() => {});
     });
   } catch (error) {

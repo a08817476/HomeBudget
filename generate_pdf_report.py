@@ -14,7 +14,7 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
+from datetime import datetime
 
 PALETTE = [
     colors.HexColor("#1f7a5d"),
@@ -264,23 +264,33 @@ def figure_group(title, body, styles, subtitle=None):
     return KeepTogether(content)
 
 
+from datetime import datetime
+
+
 def main():
     payload = load_payload()
+    # ОСТАВЛЯЕМ ОРИГИНАЛЬНЫЙ ПУТЬ (не меняем его!)
     output_path = payload["outputPath"]
     report = payload["report"]
     transactions = payload["transactions"]
     username = payload["username"]
 
+    # 1. Готовим дату только для текста
+    current_date = datetime.now().strftime("%d.%m.%Y")
+
     register_fonts()
     styles = build_styles()
 
+    # 2. Используем дату в заголовке PDF (метаданные)
     doc = SimpleDocTemplate(
-        output_path,
+        output_path, # Используем системный путь
         pagesize=A4,
         rightMargin=16 * mm,
         leftMargin=16 * mm,
         topMargin=14 * mm,
         bottomMargin=16 * mm,
+        title=f"Отчёт по доходам и расходам от {current_date}",
+        author=username
     )
 
     story = [
