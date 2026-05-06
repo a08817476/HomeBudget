@@ -1,5 +1,8 @@
+require('dotenv').config();
+
 const crypto = require('crypto');
 const express = require('express');
+const fsSync = require('fs');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
@@ -278,43 +281,77 @@ async function fetchTransactionsForReport(filters) {
 }
 
 function getPythonExecutable() {
+  const candidates = [];
+
   if (process.env.REPORT_PYTHON) {
-    return process.env.REPORT_PYTHON;
+    candidates.push(process.env.REPORT_PYTHON);
   }
 
-  return bundledPython;
+  // Windows: "py" launcher usually exists if Python is installed.
+  candidates.push('py');
+  candidates.push('python');
+
+  if (bundledPython && fsSync.existsSync(bundledPython)) {
+    candidates.push(bundledPython);
+  }
+
+  return candidates;
 }
 
 async function generatePdfReport(payload) {
   const tempFile = path.join(os.tmpdir(), `homebudget-report-${Date.now()}.pdf`);
   const scriptPath = path.join(__dirname, 'generate_pdf_report.py');
-  const pythonExecutable = getPythonExecutable();
+  const pythonCandidates = getPythonExecutable();
 
-  await new Promise((resolve, reject) => {
-    const child = spawn(pythonExecutable, [scriptPath], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
+  const lastErrors = [];
+  let succeeded = false;
 
-    let stderr = '';
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString();
-    });
+  for (const pythonExecutable of pythonCandidates) {
+    try {
+      await new Promise((resolve, reject) => {
+        const child = spawn(pythonExecutable, [scriptPath], {
+          stdio: ['pipe', 'pipe', 'pipe'],
+          env: {
+            ...process.env,
+            PYTHONUTF8: '1',
+          },
+        });
 
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) {
-        resolve();
-      } else {
-        reject(new Error(stderr || `Не удалось сформировать PDF, код ${code}`));
-      }
-    });
+        let stderr = '';
+        child.stderr.on('data', (chunk) => {
+          stderr += chunk.toString();
+        });
 
-    child.stdin.write(JSON.stringify({
-      ...payload,
-      outputPath: tempFile,
-    }));
-    child.stdin.end();
-  });
+        child.on('error', reject);
+        child.on('close', (code) => {
+          if (code === 0) {
+            resolve();
+          } else {
+            reject(new Error(stderr || `Не удалось сформировать PDF, код ${code}`));
+          }
+        });
+
+        child.stdin.write(JSON.stringify({
+          ...payload,
+          outputPath: tempFile,
+        }));
+        child.stdin.end();
+      });
+
+      succeeded = true;
+      break;
+    } catch (error) {
+      lastErrors.push(`${pythonExecutable}: ${error?.message || String(error)}`);
+    }
+  }
+
+  if (!succeeded) {
+    throw new Error(
+      'Не удалось запустить генерацию PDF. Установите Python и reportlab, либо задайте REPORT_PYTHON.\n' +
+      `Пробовали: ${pythonCandidates.join(', ')}\n` +
+      `Ошибки:\n- ${lastErrors.join('\n- ')}`
+    );
+  }
 
   return tempFile;
 }
