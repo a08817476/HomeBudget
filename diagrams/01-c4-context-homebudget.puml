@@ -1,0 +1,22 @@
+@startuml
+' Практическое занятие №6 — Этап 1: Контекстная диаграмма (C4)
+' Нотация: C4-PlantUML (Context)
+'
+' Примечание из методички:
+' - Для online PlantUML/PlantText удобно подключать библиотеку по URL.
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title HomeBudget — C4 Контекст (Context Diagram)
+
+Person(user, "Пользователь", "Ведёт учет доходов/расходов, смотрит статистику, формирует отчёты.")
+
+System(homebudget, "HomeBudget", "Веб-приложение для ведения личного бюджета и первичного статистического анализа.")
+
+System_Ext(browser, "Веб-браузер", "Среда выполнения интерфейса (HTML/CSS/JS).")
+
+Rel(user, browser, "Использует", "HTTP(S)")
+Rel(browser, homebudget, "Работает с интерфейсом и API", "HTTP(S) / JSON")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,114 @@
+@startuml
+' Практическое занятие №6 — Этап 4: Диаграмма классов (UML)
+' Методичка показывает пример "для модуля поиска билетов".
+' Для HomeBudget — классы предметной области и ключевые структуры расчёта отчёта/статистики.
+
+title HomeBudget — UML Диаграмма классов (домен + отчёты)
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+class User {
+  +id: int
+  +username: string
+  -passwordHash: string
+  -passwordSalt: string
+  +createdAt: datetime
+}
+
+class Category {
+  +id: int
+  +name: string
+  +userId: int
+  +createdAt: datetime
+}
+
+enum TransactionType {
+  income
+  expense
+}
+
+class Transaction {
+  +id: int
+  +userId: int
+  +type: TransactionType
+  +amount: decimal
+  +categoryId: int
+  +operationDate: date
+  +createdAt: datetime
+}
+
+class TransactionFilters {
+  +startDate: date?
+  +endDate: date?
+  +type: TransactionType?
+  +categoryId: int?
+  +isValid(): boolean
+}
+
+class StatsSummary {
+  +totalIncome: decimal
+  +totalExpense: decimal
+  +balance: decimal
+  +avgIncome: decimal
+  +avgExpense: decimal
+  +medianIncome: decimal
+  +medianExpense: decimal
+  +modeIncome: decimal
+  +modeExpense: decimal
+  +operationsCount: int
+}
+
+class CategoryBreakdownItem {
+  +type: TransactionType
+  +categoryId: int
+  +category: string
+  +amount: decimal
+  +operationsCount: int
+}
+
+class DailySeriesItem {
+  +date: date
+  +income: decimal
+  +expense: decimal
+}
+
+class HistogramBucket {
+  +label: string
+  +count: int
+}
+
+class Report {
+  +periodStart: date?
+  +periodEnd: date?
+  +totals: StatsSummary
+  +categoryBreakdown: List<CategoryBreakdownItem>
+  +dailySeries: List<DailySeriesItem>
+  +histogram: List<HistogramBucket>
+}
+
+class PasswordHasher {
+  +createHash(password: string): (salt, hash)
+  +verify(password: string, salt: string, hash: string): boolean
+}
+
+class SessionStore {
+  +issueToken(userId: int): string
+  +validate(token: string): int?
+  +revoke(token: string): void
+}
+
+User "1" -- "0..*" Category : owns >
+User "1" -- "0..*" Transaction : records >
+Category "1" -- "0..*" Transaction : categorizes >
+
+TransactionFilters ..> Transaction : filters
+Report o-- StatsSummary
+Report o-- "0..*" CategoryBreakdownItem
+Report o-- "0..*" DailySeriesItem
+Report o-- "0..*" HistogramBucket
+
+PasswordHasher ..> User : hashes credentials
+SessionStore ..> User : sessions
+
+@enduml

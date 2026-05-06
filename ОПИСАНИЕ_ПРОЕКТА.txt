@@ -1,0 +1,229 @@
+HomeBudget — описание проекта и устройства (RU)
+================================================
+
+Назначение
+----------
+HomeBudget — веб‑приложение для учёта личных/домашних доходов и расходов по категориям,
+с возможностью фильтрации по периодам, расчёта описательных статистик и построения отчётов,
+включая экспорт отчёта в PDF.
+
+Проект сделан под тему/вариант: «Разработка приложения для анализа структуры доходов и расходов домохозяйства».
+
+
+Технологический стек
+--------------------
+Backend:
+- Node.js (запуск через `npm start`)
+- Express (HTTP сервер и REST API)
+- PostgreSQL (хранение данных)
+- `pg` (драйвер PostgreSQL)
+- `crypto` (хэширование паролей и токены сессий)
+- `child_process.spawn` (запуск Python‑скрипта для PDF)
+
+Frontend:
+- Статическая страница: HTML/CSS/JavaScript (папка `public/`)
+- Запросы к API через `fetch` (JSON)
+- Рендеринг диаграмм “вручную” в браузере:
+  - SVG для круговой диаграммы
+  - HTML‑разметка для столбчатой диаграммы
+  - SVG для графика/гистограммы расходов по дням
+
+PDF отчёт:
+- Python 3.x
+- reportlab (формирование PDF + диаграммы)
+- Скрипт: `generate_pdf_report.py`
+
+Диаграммы (по методичке практики №6):
+- PlantUML + библиотека C4-PlantUML (подключение `!include .../C4_*.puml`)
+- Файлы лежат в `diagrams/` (контекст/контейнеры/компоненты/классы/последовательности)
+
+
+Структура проекта (папки и файлы)
+--------------------------------
+Корень репозитория:
+- `server.js`
+  Основной сервер Node.js/Express. Содержит:
+  - маршруты API
+  - авторизацию (сессии по токену)
+  - проверку/валидацию входных данных
+  - работу с БД через `pool.query(...)`
+  - расчёт отчётов/статистики
+  - запуск генерации PDF отчёта (Python)
+
+- `db.js`
+  Подключение к PostgreSQL и инициализация схемы:
+  - создаёт таблицы при старте (если нет)
+  - добавляет недостающие колонки (ALTER TABLE ... IF NOT EXISTS)
+  - создаёт индексы
+
+- `generate_pdf_report.py`
+  Генерация PDF отчёта на reportlab.
+  Скрипт читает входной JSON из stdin и пишет PDF в файл (путь передаётся в payload).
+
+- `package.json` / `package-lock.json`
+  Зависимости Node.js и скрипт запуска:
+  - `start`: `node server.js`
+
+- `public/`
+  Фронтенд‑часть:
+  - `index.html` — разметка интерфейса (авторизация + панель учёта/аналитики)
+  - `style.css` — стили
+  - `script.js` — клиентская логика (fetch к API, отрисовка таблицы и диаграмм)
+
+- `diagrams/`
+  Набор PlantUML‑диаграмм для отчёта по практическому занятию №6.
+
+Служебные/IDE:
+- `.idea/` — настройки IDE (может меняться автоматически)
+- `node_modules/` — зависимости Node.js (генерируется `npm install`)
+- `.venv/` — виртуальное окружение Python (если создавалось)
+
+
+Зависимости Node.js (основные)
+------------------------------
+Ключевые библиотеки (важные для понимания проекта):
+- `express` — веб‑фреймворк и маршрутизация
+- `pg` — доступ к PostgreSQL (Pool, SQL запросы)
+
+Остальные зависимости в `package.json` — транзитивные (приходят вместе с Express/pg)
+и используются внутренне (парсинг запросов, роутинг, заголовки и т.д.).
+
+
+Схема базы данных (PostgreSQL)
+------------------------------
+Инициализируется в `db.js` автоматически при запуске сервера.
+
+Таблица `users`:
+- id SERIAL PRIMARY KEY
+- username VARCHAR(50) UNIQUE NOT NULL
+- password_hash TEXT NOT NULL
+- password_salt TEXT NOT NULL
+- created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+Таблица `categories`:
+- id SERIAL PRIMARY KEY
+- name VARCHAR(100) NOT NULL
+- user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+- created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+- уникальность (user_id, name)
+
+Таблица `transactions`:
+- id SERIAL PRIMARY KEY
+- user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+- type VARCHAR(10) NOT NULL CHECK (type IN ('income','expense'))
+- amount NUMERIC(15,2) NOT NULL CHECK (amount > 0)
+- category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE RESTRICT
+- operation_date DATE NOT NULL DEFAULT CURRENT_DATE
+- created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+Индексы:
+- `transactions_user_date_idx` (user_id, operation_date DESC)
+- `categories_user_idx` (user_id)
+
+
+Как работает авторизация
+------------------------
+Модель авторизации — “простой токен сессии”:
+- При логине/регистрации сервер выдаёт token (случайная строка).
+- Токен хранится в localStorage браузера (`homebudget_token`) и передаётся в API:
+  Authorization: Bearer <token>
+- На сервере токены хранятся в памяти процесса (Map `sessions`).
+  Это значит:
+  - при перезапуске сервера все сессии “слетают”
+  - это нормальное упрощение для учебного проекта
+
+Пароли:
+- хэшируются через `crypto.scryptSync`
+- используется индивидуальная соль
+- сравнение хэшей через `timingSafeEqual` (защита от тайминговых атак)
+
+
+Функции приложения (что умеет)
+------------------------------
+1) Регистрация и вход:
+   - регистрация нового пользователя
+   - вход существующего пользователя
+   - выход (удаление токена сессии на сервере и в браузере)
+
+2) Категории:
+   - получение списка категорий пользователя
+   - добавление категории (или создание “на лету”, если при вводе операции такой категории ещё нет)
+
+3) Операции доходов/расходов:
+   - добавление операции (income/expense, сумма, категория, дата)
+   - просмотр списка операций с фильтрами (период, тип, категория)
+   - удаление операции
+
+4) Статистика (описательные статистики):
+   - суммы доходов/расходов
+   - баланс (доходы − расходы)
+   - средние значения (AVG)
+   - медиана (PERCENTILE_CONT)
+   - мода (вычисляется в приложении по списку значений)
+
+5) Отчёт и визуализация:
+   - агрегирование по категориям
+   - временные ряды по дням
+   - гистограмма/распределение ежедневных расходов
+   - круговая диаграмма структуры доходов/расходов
+   - столбчатая диаграмма сравнений по категориям
+
+6) PDF отчёт:
+   - backend собирает данные и запускает Python‑скрипт
+   - Python формирует PDF с таблицами и диаграммами (reportlab)
+   - файл отдаётся пользователю как скачивание
+
+
+REST API (основные эндпоинты)
+-----------------------------
+Авторизация:
+- POST `/api/auth/register` { username, password } -> { token, user }
+- POST `/api/auth/login`    { username, password } -> { token, user }
+- GET  `/api/auth/me`       -> { user } (требует Bearer token)
+- POST `/api/auth/logout`   -> { ok: true } (требует Bearer token)
+
+Категории:
+- GET  `/api/categories` -> [{id, name}, ...]
+- POST `/api/categories` { name } -> {id, name}
+
+Операции:
+- GET    `/api/transactions?startDate=YYYY-MM-DD&endDate=...&type=income|expense&categoryId=...`
+- POST   `/api/transactions` { type, amount, categoryName, date } -> созданная операция
+- DELETE `/api/transactions/:id`
+
+Статистика и отчёты:
+- GET `/api/stats?...`   -> агрегаты и статистики
+- GET `/api/report?...`  -> расширенный отчёт (итоги, разрезы, ряды, гистограмма)
+- GET `/api/report/pdf?...` -> скачивание PDF
+
+
+Подключение к базе данных и переменные окружения
+------------------------------------------------
+Подключение задаётся в `db.js` (с дефолтами):
+- PGHOST (по умолчанию localhost)
+- PGPORT (по умолчанию 5432)
+- PGDATABASE (по умолчанию homebudget)
+- PGUSER (по умолчанию postgres)
+- PGPASSWORD (по умолчанию 123)
+
+Порт сервера:
+- PORT (по умолчанию 3000)
+
+Python для PDF:
+- REPORT_PYTHON — путь к python.exe, который будет использоваться для генерации PDF
+  Если не задан — сервер пытается использовать “встроенный” путь, поэтому на другом ПК
+  лучше явно задать REPORT_PYTHON.
+
+
+Запуск проекта (кратко)
+-----------------------
+1) Создать БД PostgreSQL `homebudget`
+2) Установить зависимости Node.js:
+   - `npm install`
+3) Установить Python‑зависимость для PDF:
+   - `pip install reportlab`
+4) Запустить сервер:
+   - `npm start`
+5) Открыть:
+   - http://localhost:3000
+

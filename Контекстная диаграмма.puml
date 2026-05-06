@@ -1,0 +1,19 @@
+@startuml
+' Практическое занятие №6 — Контекстная диаграмма (C4) для варианта HomeBudget.
+' Этот файл оставлен в корне проекта, чтобы было удобно открыть диаграмму из IDE.
+' Полная подборка диаграмм лежит в папке `diagrams/`.
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title HomeBudget — Контекстная диаграмма (C4)
+
+Person(user, "Пользователь", "Ведёт учет доходов и расходов, смотрит статистику, формирует отчёты.")
+
+System(homebudget, "HomeBudget", "Веб-приложение для ведения личного бюджета.")
+System_Ext(browser, "Веб-браузер", "Среда выполнения интерфейса.")
+
+Rel(user, browser, "Использует", "HTTP(S)")
+Rel(browser, homebudget, "Работает с интерфейсом и API", "HTTP(S) / JSON")
+
+SHOW_LEGEND()
+@enduml

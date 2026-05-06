@@ -1,0 +1,40 @@
+@startuml
+' Практическое занятие №6 — Этап 5: Диаграмма последовательностей (UML)
+' Сценарий выбран под текущую реализацию в `public/script.js` + `server.js`:
+' "Добавление операции дохода/расхода".
+
+title HomeBudget — UML Sequence: Добавление операции
+
+actor User as user
+participant "Web UI\n(public/script.js)" as ui
+participant "Backend API\n(server.js)" as api
+database "PostgreSQL\n(db.js)" as db
+
+user -> ui: Заполняет форму операции\n(type, amount, categoryName, date)
+ui -> api: POST /api/transactions\nAuthorization: Bearer <token>\n{type, amount, categoryName, date}
+
+api -> api: requireAuth()\nпроверка токена + загрузка пользователя
+
+alt Некорректный ввод
+  api -> ui: 400 { error: "..." }
+  ui -> user: Показать ошибку\nи подсветить поля
+else Ввод корректен
+  api -> api: parsePositiveAmount()\nparseDate()
+  api -> db: SELECT category by (user_id, lower(name))
+  alt Категория найдена
+    db --> api: category{id, name}
+  else Категории нет
+    api -> db: INSERT INTO categories(name,user_id)\nRETURNING id,name
+    db --> api: category{id, name}
+  end
+  api -> db: INSERT INTO transactions(...)\nRETURNING id,type,amount,date,categoryId
+  db --> api: transaction{id,...}
+  api --> ui: 201 transaction + category name
+  ui -> api: GET /api/transactions (обновить таблицу)
+  api -> db: SELECT ... FROM transactions LEFT JOIN categories ...
+  db --> api: список операций
+  api --> ui: JSON список операций
+  ui -> user: Обновить историю и диаграммы/статистику
+end
+
+@enduml

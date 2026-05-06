@@ -1,0 +1,69 @@
+@startuml
+' Практическое занятие №6 — Этап 3: Диаграмма компонентов (C4)
+' В методичке пример строится для контейнера "Веб‑приложение".
+' Для HomeBudget логичнее показать компоненты контейнера Backend API (`server.js`),
+' т.к. там сосредоточены модули, работа с БД и формирование отчётов.
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title HomeBudget — C4 Компоненты Backend API (Component Diagram)
+
+Person(user, "Пользователь", "Работает через Web UI.")
+
+Container(web, "Web UI", "HTML/CSS/JS", "Интерфейс в браузере.")
+ContainerDb(db, "PostgreSQL DB", "PostgreSQL", "users, categories, transactions.")
+Container(py, "PDF Generator", "Python", "generate_pdf_report.py (reportlab).")
+
+Container_Boundary(apiBoundary, "Backend API (Node.js + Express)") {
+  Component(authApi, "Auth API", "Express routes", "Регистрация, вход, получение текущего пользователя, выход.")
+  Component(categoryApi, "Category API", "Express routes", "Просмотр и создание категорий.")
+  Component(transactionApi, "Transaction API", "Express routes", "Просмотр, добавление, удаление операций.")
+  Component(statsApi, "Stats API", "Express routes", "Агрегаты (суммы, средние, медиана, мода).")
+  Component(reportApi, "Report API", "Express routes", "Детализация отчёта, разрез по категориям, временные ряды, гистограмма.")
+  Component(pdfApi, "PDF Report API", "Express routes", "Скачать PDF отчёт по фильтрам.")
+
+  Component(authMiddleware, "Auth Middleware", "Express middleware", "Проверка Bearer token, загрузка пользователя.")
+  Component(validator, "Input validation", "Functions", "Проверка дат, сумм, фильтров.")
+  Component(statistics, "Statistics calculator", "Functions", "Мода, гистограмма, сборка сводки отчёта.")
+  Component(dbAccess, "DB Access", "pg Pool", "SQL запросы к PostgreSQL.")
+  Component(pdfService, "PDF Service", "child_process + JSON", "Запуск Python и получение пути к PDF.")
+}
+
+Rel(user, web, "Использует")
+Rel(web, authApi, "Регистрация/вход/выход", "HTTP JSON")
+Rel(web, categoryApi, "Категории", "HTTP JSON")
+Rel(web, transactionApi, "Операции", "HTTP JSON")
+Rel(web, statsApi, "Статистика", "HTTP JSON")
+Rel(web, reportApi, "Отчёт (JSON)", "HTTP JSON")
+Rel(web, pdfApi, "Скачать отчёт (PDF)", "HTTP download")
+
+Rel(authApi, authMiddleware, "Использует", "Function call")
+Rel(categoryApi, authMiddleware, "Использует", "Function call")
+Rel(transactionApi, authMiddleware, "Использует", "Function call")
+Rel(statsApi, authMiddleware, "Использует", "Function call")
+Rel(reportApi, authMiddleware, "Использует", "Function call")
+Rel(pdfApi, authMiddleware, "Использует", "Function call")
+
+Rel(authApi, validator, "Валидирует ввод")
+Rel(transactionApi, validator, "Валидирует ввод")
+Rel(statsApi, validator, "Валидирует фильтры")
+Rel(reportApi, validator, "Валидирует фильтры")
+Rel(pdfApi, validator, "Валидирует фильтры")
+
+Rel(authApi, dbAccess, "CRUD users", "SQL")
+Rel(categoryApi, dbAccess, "CRUD categories", "SQL")
+Rel(transactionApi, dbAccess, "CRUD transactions", "SQL")
+Rel(statsApi, dbAccess, "Читает операции", "SQL")
+Rel(reportApi, dbAccess, "Читает операции + категории", "SQL")
+Rel(pdfApi, dbAccess, "Читает данные для PDF", "SQL")
+
+Rel(statsApi, statistics, "Считает агрегаты", "In-process")
+Rel(reportApi, statistics, "Собирает отчёт", "In-process")
+Rel(pdfApi, statistics, "Собирает отчёт для PDF", "In-process")
+Rel(pdfApi, pdfService, "Запускает генерацию PDF", "spawn()")
+Rel(pdfService, py, "Передаёт данные отчёта", "stdin JSON")
+
+Rel(dbAccess, db, "Выполняет запросы", "PostgreSQL protocol")
+
+SHOW_LEGEND()
+@enduml

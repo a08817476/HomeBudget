@@ -1,0 +1,23 @@
+@startuml
+' Практическое занятие №6 — Этап 2: Диаграмма контейнеров (C4)
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title HomeBudget — C4 Контейнеры (Container Diagram)
+
+Person(user, "Пользователь", "Ведёт учет доходов/расходов и строит отчёты.")
+
+System_Boundary(s1, "HomeBudget") {
+  Container(web, "Web UI", "HTML/CSS/JavaScript", "Статический интерфейс из `public/` (таблицы, фильтры, диаграммы).")
+  Container(api, "Backend API", "Node.js + Express", "REST API, авторизация, бизнес-логика, формирование отчётов.")
+  ContainerDb(db, "Database", "PostgreSQL", "Пользователи, категории, операции доходов/расходов.")
+  Container(py, "PDF Report Generator", "Python + reportlab", "Генерация PDF отчёта (запускается backend'ом).")
+}
+
+Rel(user, web, "Пользуется", "HTTP(S)")
+Rel(web, api, "Вызывает API", "fetch() / JSON / Bearer token")
+Rel(api, db, "Читает/пишет данные", "SQL (pg)")
+Rel(api, py, "Запускает генерацию отчёта", "spawn() + stdin/stdout (JSON)")
+
+SHOW_LEGEND()
+@enduml
