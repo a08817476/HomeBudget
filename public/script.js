@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const statTargets = {
         total_income: document.getElementById('total-income'),
         total_expense: document.getElementById('total-expense'),
-        balance: document.getElementById('balance'),
+        median_income: document.getElementById('median-income'),
         avg_income: document.getElementById('avg-income'),
         avg_expense: document.getElementById('avg-expense'),
         median_expense: document.getElementById('median-expense'),
@@ -587,6 +587,10 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         hideStatus();
 
+        // Очищаем предыдущую ошибку
+        const authError = document.getElementById('auth-error');
+        if (authError) authError.textContent = '';
+
         const username = document.getElementById('auth-username').value.trim();
         const password = document.getElementById('auth-password').value;
         const endpoint = state.authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
@@ -610,7 +614,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 'success'
             );
         } catch (error) {
+            // Показываем ошибку И в баннере, И прямо под формой
             showStatus(error.message, 'error');
+            if (authError) {
+                authError.textContent = error.message;
+            }
         }
     }
 
@@ -655,11 +663,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function validateDateRange() {
+        const start = document.getElementById('filter-start').value;
+        const end = document.getElementById('filter-end').value;
+        const errEl = document.getElementById('date-range-error');
+        if (start && end && start > end) {
+            if (errEl) errEl.textContent = 'Дата начала не может быть позже даты окончания';
+            return false;
+        }
+        if (errEl) errEl.textContent = '';
+        return true;
+    }
+
     async function handleFiltersSubmit(event) {
         event.preventDefault();
         hideStatus();
         state.filters = getCurrentFilters();
-
+        if (!validateDateRange()) return;
         try {
             await refreshDashboard();
         } catch (error) {
@@ -788,6 +808,9 @@ document.addEventListener('DOMContentLoaded', () => {
     logoutBtn.addEventListener('click', handleLogout);
     resetFiltersBtn.addEventListener('click', resetFilters);
     downloadReportBtn.addEventListener('click', downloadPdfReport);
+
+    document.getElementById('filter-start').addEventListener('change', validateDateRange);
+    document.getElementById('filter-end').addEventListener('change', validateDateRange);
 
     presetButtons.forEach((button) => {
         button.addEventListener('click', () => applyPreset(button.dataset.period));

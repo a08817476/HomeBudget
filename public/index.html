@@ -36,6 +36,7 @@
                     </label>
 
                     <button id="auth-submit" type="submit" class="primary-button">Войти</button>
+                    <p id="auth-error" style="color: red; font-size: 0.9rem; margin-top: 8px;"></p>
                 </form>
 
                 <p id="auth-hint" class="subtext">Используй существующий аккаунт, чтобы продолжить.</p>
@@ -94,7 +95,7 @@
                         <h3>Фильтры и выборка</h3>
                         <p>Можно отобрать операции по периоду, типу и категории.</p>
                     </div>
-
+                    <span id="date-range-error" style="color: red; font-size: 0.9rem;"></span>
                     <form id="filters-form" class="stack-form compact-form">
                         <label class="field">
                             <span>Дата от</span>
@@ -140,16 +141,16 @@
                     <strong id="total-expense">0.00</strong>
                 </article>
                 <article class="stat-card">
-                    <span>Баланс</span>
-                    <strong id="balance">0.00</strong>
+                    <span>Средний расход</span>
+                    <strong id="avg-expense">0.00</strong>
                 </article>
                 <article class="stat-card">
                     <span>Средний доход</span>
                     <strong id="avg-income">0.00</strong>
                 </article>
                 <article class="stat-card">
-                    <span>Средний расход</span>
-                    <strong id="avg-expense">0.00</strong>
+                    <span>Медианный доход</span>
+                    <strong id="median-income">0.00</strong>
                 </article>
                 <article class="stat-card">
                     <span>Медианный расход</span>

@@ -581,3 +581,12 @@ th {
     }
 
 }
+
+#auth-error {
+    color: #ba1a1a;
+    background-color: #ffe6e6;
+    border-radius: 6px;
+    padding: 10px 16px;
+    border: 1px solid #f9d2d2;
+}
+#auth-error:empty { display: none; }
