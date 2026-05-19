@@ -353,32 +353,79 @@ document.addEventListener('DOMContentLoaded', () => {
             .join('');
     }
 
-    function renderBarChart(report) {
-        const items = report.categoryBreakdown.slice(0, 8);
+    function renderBarChart(transactions) {
+        const BUCKETS = [
+            { label: '0–500',         sublabel: 'Мелкие',       from: 0,     to: 500 },
+            { label: '501–2 000',     sublabel: 'Повседневные',  from: 501,   to: 2000 },
+            { label: '2 001–5 000',   sublabel: 'Средние',       from: 2001,  to: 5000 },
+            { label: '5 001–10 000',  sublabel: 'Крупные',       from: 5001,  to: 10000 },
+            { label: '10 000+',       sublabel: 'Значительные',  from: 10001, to: Infinity },
+        ];
 
-        if (!items.length) {
-            barChart.innerHTML = '<p class="chart-empty-note">Нет данных для столбчатой диаграммы.</p>';
+        const expenses = transactions.filter((t) => t.type === 'expense');
+
+        if (!expenses.length) {
+            barChart.innerHTML = '<p class="chart-empty-note">Нет данных для гистограммы расходов.</p>';
             return;
         }
 
-        const maxValue = Math.max(...items.map((item) => Number(item.amount)), 1);
-        barChart.innerHTML = items
-            .map((item, index) => {
-                const value = Number(item.amount);
-                const width = (value / maxValue) * 100;
-                return `
-                    <div class="bar-row">
-                        <div class="bar-meta">
-                            <span>${item.category}</span>
-                            <strong>${formatMoney(value)}</strong>
-                        </div>
-                        <div class="bar-track">
-                            <div class="bar-fill ${item.type}" style="width:${width}%; background:${chartPalette[index % chartPalette.length]}"></div>
-                        </div>
-                    </div>
-                `;
-            })
-            .join('');
+        const counts = BUCKETS.map((bucket) => ({
+            ...bucket,
+            count: expenses.filter((t) => {
+                const amount = Number(t.amount);
+                return amount >= bucket.from && amount <= bucket.to;
+            }).length,
+        }));
+
+        const maxCount = Math.max(...counts.map((b) => b.count), 1);
+
+        const chartHeight = 180;
+        const baseY = 220;
+        const leftPadding = 50;
+        const topPadding = 20;
+        const innerWidth = 390;
+        const fullWidth = leftPadding + innerWidth + 20;
+        const step = innerWidth / BUCKETS.length;
+        const barWidth = step * 0.6;
+        const gridSteps = 4;
+
+        const gridLines = Array.from({ length: gridSteps + 1 }, (_, i) => {
+            const val = Math.round((maxCount / gridSteps) * (gridSteps - i));
+            const y = topPadding + (chartHeight / gridSteps) * i;
+            return `
+                <line x1="${leftPadding}" y1="${y}" x2="${leftPadding + innerWidth}" y2="${y}" class="histogram-grid-line"></line>
+                <text x="${leftPadding - 8}" y="${y + 4}" text-anchor="end" class="histogram-axis-label">${val}</text>
+            `;
+        }).join('');
+
+        const bars = counts.map((bucket, i) => {
+            const height = (bucket.count / maxCount) * chartHeight;
+            const x = leftPadding + step * i + (step - barWidth) / 2;
+            const y = baseY - height;
+            const cx = x + barWidth / 2;
+            return `
+                <g class="histogram-bar-group">
+                    <rect x="${x}" y="${height > 0 ? y : baseY}" width="${barWidth}" height="${height > 0 ? height : 0}"
+                        rx="6" ry="6" class="histogram-bar" style="fill:${chartPalette[i % chartPalette.length]}"></rect>
+                    ${bucket.count > 0 ? `<text x="${cx}" y="${y - 6}" text-anchor="middle" class="histogram-count-label">${bucket.count}</text>` : ''}
+                    <text x="${cx}" y="${baseY + 16}" text-anchor="middle" class="histogram-bar-label">${bucket.label}</text>
+                    <text x="${cx}" y="${baseY + 30}" text-anchor="middle" class="histogram-axis-label">${bucket.sublabel}</text>
+                </g>
+            `;
+        }).join('');
+
+        barChart.innerHTML = `
+            <svg viewBox="0 0 ${fullWidth} 270" class="histogram-svg" aria-label="Гистограмма расходов по диапазонам сумм">
+                ${gridLines}
+                <line x1="${leftPadding}" y1="${baseY}" x2="${leftPadding + innerWidth}" y2="${baseY}" class="histogram-axis-line"></line>
+                <line x1="${leftPadding}" y1="${baseY}" x2="${leftPadding}" y2="${topPadding}" class="histogram-axis-line"></line>
+                ${bars}
+                <text x="${leftPadding + innerWidth / 2}" y="268" text-anchor="middle" class="histogram-title">Диапазон суммы (₽)</text>
+                <text x="14" y="${topPadding + chartHeight / 2}" text-anchor="middle"
+                    class="histogram-title histogram-title-vertical"
+                    transform="rotate(-90, 14, ${topPadding + chartHeight / 2})">Кол-во операций</text>
+            </svg>
+        `;
     }
 
     function setHistogramMode(mode) {
@@ -554,11 +601,11 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
     }
 
-    function renderAnalytics(report) {
+    function renderAnalytics(report, transactions) {
         state.report = report;
         renderReportSummary(report);
         renderPieChart(report);
-        renderBarChart(report);
+        renderBarChart(transactions);
         renderHistogram(report);
     }
 
@@ -574,7 +621,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fillCategories(categories);
         renderTable(transactions);
         renderStats(stats);
-        renderAnalytics(report);
+        renderAnalytics(report, transactions);
     }
 
     async function loadProfile() {

@@ -590,3 +590,8 @@ th {
     border: 1px solid #f9d2d2;
 }
 #auth-error:empty { display: none; }
+
+.spacer {
+    height: 15px; /* Укажите нужную высоту, чтобы сдвинуть диаграмму вниз */
+    width: 100%;
+}

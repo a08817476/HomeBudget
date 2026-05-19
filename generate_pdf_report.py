@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from reportlab.graphics.charts.barcharts import HorizontalBarChart, VerticalBarChart
+from reportlab.graphics.charts.barcharts import VerticalBarChart
 from reportlab.graphics.charts.piecharts import Pie
 from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
@@ -190,58 +190,89 @@ def pie_chart(report, transaction_type):
     return drawing
 
 
-def category_bar_chart(report):
-    data = report["categoryBreakdown"][:6]
-    drawing = Drawing(180 * mm, 78 * mm)
+def category_bar_chart(transactions):
+    BUCKETS = [
+        {"label": "0–500",        "sublabel": "Мелкие",       "from": 0,     "to": 500},
+        {"label": "501–2 000",    "sublabel": "Повседневные",  "from": 501,   "to": 2000},
+        {"label": "2 001–5 000",  "sublabel": "Средние",       "from": 2001,  "to": 5000},
+        {"label": "5 001–10 000", "sublabel": "Крупные",       "from": 5001,  "to": 10000},
+        {"label": "10 000+",      "sublabel": "Значительные",  "from": 10001, "to": float("inf")},
+    ]
 
-    if not data:
-        drawing.add(String(10, 35, "Нет данных для столбчатой диаграммы", fontName="HBArial", fontSize=10))
-        return drawing
-
-    chart = HorizontalBarChart()
-    chart.x = 58 * mm
-    chart.y = 8
-    chart.height = 56 * mm
-    chart.width = 96 * mm
-    chart.data = [[float(item["amount"]) for item in data]]
-    chart.categoryAxis.categoryNames = [short_label(item["category"], 18) for item in data]
-    chart.categoryAxis.labels.fontName = "HBArial"
-    chart.categoryAxis.labels.fontSize = 8
-    chart.valueAxis.labels.fontName = "HBArial"
-    chart.valueAxis.labels.fontSize = 8
-    chart.valueAxis.valueMin = 0
-    chart.bars[0].fillColor = colors.HexColor("#1f7a5d")
-    chart.bars[0].strokeColor = colors.HexColor("#14533f")
-
-    drawing.add(chart)
-    return drawing
-
-
-def histogram_chart(report):
-    data = report["histogram"]
+    expenses = [t for t in transactions if t.get("type") == "expense"]
     drawing = Drawing(180 * mm, 82 * mm)
 
-    if not data:
-        drawing.add(String(10, 35, "Нет данных для диаграммы расходов", fontName="HBArial", fontSize=10))
+    if not expenses:
+        drawing.add(String(10, 35, "Нет данных для гистограммы расходов", fontName="HBArial", fontSize=10))
         return drawing
+
+    counts = []
+    for bucket in BUCKETS:
+        count = sum(
+            1 for t in expenses
+            if bucket["from"] <= float(t.get("amount", 0)) <= bucket["to"]
+        )
+        counts.append(count)
 
     chart = VerticalBarChart()
     chart.x = 18
     chart.y = 14
     chart.height = 50 * mm
     chart.width = 146 * mm
-    chart.data = [[float(item["count"]) for item in data]]
-    chart.categoryAxis.categoryNames = [item["label"] for item in data]
+    chart.data = [counts]
+    chart.categoryAxis.categoryNames = [b["label"] for b in BUCKETS]
     chart.categoryAxis.labels.fontName = "HBArial"
     chart.categoryAxis.labels.fontSize = 8
     chart.categoryAxis.labels.boxAnchor = "n"
     chart.valueAxis.labels.fontName = "HBArial"
     chart.valueAxis.labels.fontSize = 8
     chart.valueAxis.valueMin = 0
-    chart.bars[0].fillColor = colors.HexColor("#d2a14b")
-    chart.bars[0].strokeColor = colors.HexColor("#b76138")
+    chart.bars[0].fillColor = colors.HexColor("#1f7a5d")
+    chart.bars[0].strokeColor = colors.HexColor("#14533f")
     chart.barSpacing = 6
     chart.groupSpacing = 10
+
+    drawing.add(chart)
+    return drawing
+
+
+def histogram_chart(report):
+    daily_series = report.get("dailySeries") or []
+    points = [
+        {"label": item["date"][5:], "amount": float(item.get("expense") or 0)}
+        for item in daily_series
+    ]
+
+    drawing = Drawing(180 * mm, 90 * mm)
+
+    if not points or all(p["amount"] == 0 for p in points):
+        drawing.add(String(10, 35, "Нет данных о расходах по дням", fontName="HBArial", fontSize=10))
+        return drawing
+
+    amounts = [p["amount"] for p in points]
+    labels = [p["label"] for p in points]
+
+    n = len(points)
+    step = max(1, (n + 7) // 8)
+    sparse_labels = [lbl if i % step == 0 else "" for i, lbl in enumerate(labels)]
+
+    chart = VerticalBarChart()
+    chart.x = 18
+    chart.y = 18
+    chart.height = 48 * mm
+    chart.width = 150 * mm
+    chart.data = [amounts]
+    chart.categoryAxis.categoryNames = sparse_labels
+    chart.categoryAxis.labels.fontName = "HBArial"
+    chart.categoryAxis.labels.fontSize = 7
+    chart.categoryAxis.labels.boxAnchor = "n"
+    chart.valueAxis.labels.fontName = "HBArial"
+    chart.valueAxis.labels.fontSize = 7
+    chart.valueAxis.valueMin = 0
+    chart.bars[0].fillColor = colors.HexColor("#d2a14b")
+    chart.bars[0].strokeColor = colors.HexColor("#b76138")
+    chart.barSpacing = 1
+    chart.groupSpacing = 2
 
     drawing.add(chart)
     return drawing
@@ -303,13 +334,14 @@ def main():
         Spacer(1, 4 * mm),
         figure_group("Круговая диаграмма доходов", pie_chart(report, "income"), styles),
         PageBreak(),
-        figure_group("Суммы по категориям", category_bar_chart(report), styles),
+        figure_group("Распределение расходов по суммам", category_bar_chart(transactions), styles,
+                     "0–500 · 501–2 000 · 2 001–5 000 · 5 001–10 000 · 10 000+"),
         Spacer(1, 4 * mm),
         figure_group(
             "Распределение ежедневных расходов",
             histogram_chart(report),
             styles,
-            "Сводка по диапазонам сумм ежедневных расходов.",
+            "Сумма расходов по каждому дню отчётного периода.",
         ),
         PageBreak(),
         Paragraph("Список доходов и расходов", styles["HBHeading"]),
